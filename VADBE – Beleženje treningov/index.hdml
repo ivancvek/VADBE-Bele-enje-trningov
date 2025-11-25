@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>VADBE – Beleženje treningov</title>
+
+<!-- PWA manifest -->
+<link rel="manifest" href="manifest.json">
+
+<!-- iOS support -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        margin: 0; padding: 20px;
+        background: #f7f7f7;
+    }
+    h1 { text-align: center; }
+    .card {
+        background: white; padding: 15px;
+        border-radius: 8px; margin-bottom: 20px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    input {
+        width: 100%; padding: 10px;
+        border-radius: 5px; margin-top: 5px;
+        margin-bottom: 15px; border: 1px solid #ccc;
+    }
+    button {
+        width: 100%; padding: 12px; border: none;
+        background: #0077ff; color: white;
+        border-radius: 5px; font-size: 16px;
+        cursor: pointer;
+    }
+    button:hover { background: #0059c9; }
+    .entry { padding: 10px 0; border-bottom: 1px solid #ddd; }
+    .remove-btn {
+        float:right; background:#ff4747; color:white;
+        padding:4px 8px; border-radius:4px; cursor:pointer;
+        font-size:12px;
+    }
+</style>
+</head>
+
+<body>
+
+<h1>💪 VADBE – Beleženje treningov</h1>
+
+<div class="card">
+    <h2>Dodaj vajo</h2>
+
+    <input type="date" id="datum">
+    <input type="text" id="vaja" placeholder="Vaja">
+    <input type="number" id="serije" min="1" placeholder="Serije">
+    <input type="number" id="ponovitve" min="1" placeholder="Ponovitve">
+    <button onclick="dodajVajo()">Shrani vajo</button>
+</div>
+
+<div class="card">
+    <h2>Pregled treningov</h2>
+    <div id="seznam"></div>
+</div>
+
+<script>
+// ---------------- LOGIKA APLIKACIJE ----------------
+let podatki = JSON.parse(localStorage.getItem("treningi")) || [];
+
+function render() {
+    let seznam = document.getElementById("seznam");
+    seznam.innerHTML = "";
+
+    if (podatki.length === 0) {
+        seznam.innerHTML = "<p>Ni še dodanih vaj.</p>";
+        return;
+    }
+
+    podatki.forEach((v, i) => {
+        seznam.innerHTML += `
+            <div class="entry">
+                <strong>${v.datum}</strong><br>
+                ${v.vaja} – ${v.serije}x${v.ponovitve}
+                <span class="remove-btn" onclick="brisi(${i})">Izbriši</span>
+            </div>
+        `;
+    });
+}
+
+function dodajVajo() {
+    const datum = document.getElementById("datum").value;
+    const vaja = document.getElementById("vaja").value;
+    const serije = document.getElementById("serije").value;
+    const ponovitve = document.getElementById("ponovitve").value;
+
+    if (!datum || !vaja || !serije || !ponovitve) {
+        alert("Izpolni vsa polja!");
+        return;
+    }
+
+    podatki.push({ datum, vaja, serije, ponovitve });
+    localStorage.setItem("treningi", JSON.stringify(podatki));
+
+    document.getElementById("vaja").value = "";
+    document.getElementById("serije").value = "";
+    document.getElementById("ponovitve").value = "";
+
+    render();
+}
+
+function brisi(i) {
+    podatki.splice(i, 1);
+    localStorage.setItem("treningi", JSON.stringify(podatki));
+    render();
+}
+
+render();
+
+// ---------------- REGISTRACIJA SERVICE WORKERJA ----------------
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("service-worker.js")
+        .then(() => console.log("Service worker registriran"))
+        .catch(err => console.log("SW napaka:", err));
+}
+</script>
+
+</body>
+</html>
+{
+  "name": "VADBE – Beleženje treningov",
+  "short_name": "VADBE",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0077ff",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
+const CACHE_NAME = "vabe-cache-v1";
+const FILES_TO_CACHE = [
+  "index.html",
+  "manifest.json",
+  "icons/icon-192.png",
+  "icons/icon-512.png"
+];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(
+    caches.open(CACHE_NAME).then(cache => cache.addAll(FILES_TO_CACHE))
+  );
+});
+
+self.addEventListener("fetch", (e) => {
+  e.respondWith(
+    caches.match(e.request).then(res => res || fetch(e.request))
+  );
+});
+
